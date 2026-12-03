@@ -49,8 +49,14 @@ public class JerryCanClickListener extends MTVListener {
         }
 
         player = event.getPlayer();
-        int currentFuel = Integer.parseInt(nbt.getString("mtvehicles.benzineval"));
-        int maxFuel = Integer.parseInt(nbt.getString("mtvehicles.benzinesize"));
+        final double currentFuel;
+        final int maxFuel;
+        try {
+            currentFuel = VehicleFuel.parseFuel(nbt.getString("mtvehicles.benzineval"));
+            maxFuel = Integer.parseInt(nbt.getString("mtvehicles.benzinesize"));
+        } catch (NumberFormatException e) {
+            return;
+        }
 
         this.setAPI(new JerryCanClickEvent(currentFuel, maxFuel));
         callAPI();
@@ -75,32 +81,34 @@ public class JerryCanClickListener extends MTVListener {
                 || (blockType.contains("TRIPWIRE_HOOK") && ConfigModule.defaultConfig.isFillJerryCansTripwireHookEnabled());
     }
 
-    private void fillJerryCan(int currentFuel, int maxFuel) {
+    private void fillJerryCan(double currentFuel, int maxFuel) {
         if (currentFuel >= maxFuel) {
             ConfigModule.messagesConfig.sendMessage(player, Message.JERRYCAN_FULL);
             return;
         }
 
-        if (canAffordFuel(1)) {
-            player.setItemInHand(VehicleFuel.jerrycanItem(maxFuel, currentFuel + 1));
+        // Do not overfill a jerry can holding a fraction of a litre
+        double litres = Math.min(1, maxFuel - currentFuel);
+        if (canAffordFuel(litres)) {
+            player.setItemInHand(VehicleFuel.jerrycanItem(maxFuel, currentFuel + litres));
             playJerryCanSound();
         }
     }
 
-    private void fillWholeJerryCan(int currentFuel, int maxFuel) {
+    private void fillWholeJerryCan(double currentFuel, int maxFuel) {
         if (currentFuel >= maxFuel) {
             ConfigModule.messagesConfig.sendMessage(player, Message.JERRYCAN_FULL);
             return;
         }
 
-        int difference = maxFuel - currentFuel;
+        double difference = maxFuel - currentFuel;
         if (canAffordFuel(difference)) {
             player.setItemInHand(VehicleFuel.jerrycanItem(maxFuel, maxFuel));
             playJerryCanSound();
         }
     }
 
-    private boolean canAffordFuel(int litres) {
+    private boolean canAffordFuel(double litres) {
         if (!ConfigModule.defaultConfig.isFillJerryCanPriceEnabled()) return true;
         double price = litres * ConfigModule.defaultConfig.getFillJerryCanPrice();
         return DependencyModule.vault.withdrawMoneyPlayer(player, price);

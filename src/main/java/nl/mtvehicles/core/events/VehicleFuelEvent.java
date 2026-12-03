@@ -12,12 +12,16 @@ import org.bukkit.event.Cancellable;
 public class VehicleFuelEvent extends MTVEvent implements IsCancellable, Cancellable, CanEditLicensePlate, HasJerryCan {
 
     final private double vehicleFuel;
-    final private int jerryCanFuel;
+    final private double jerryCanFuel;
     final private int jerryCanSize;
 
     private String licensePlate;
 
     public VehicleFuelEvent(double vehicleFuel, int jerryCanFuel, int jerryCanSize){
+        this(vehicleFuel, (double) jerryCanFuel, jerryCanSize);
+    }
+
+    public VehicleFuelEvent(double vehicleFuel, double jerryCanFuel, int jerryCanSize){
         this.vehicleFuel = vehicleFuel;
         this.jerryCanFuel = jerryCanFuel;
         this.jerryCanSize = jerryCanSize;
@@ -40,6 +44,11 @@ public class VehicleFuelEvent extends MTVEvent implements IsCancellable, Cancell
 
     @Override
     public int getJerryCanFuel() {
+        return (int) Math.floor(jerryCanFuel);
+    }
+
+    @Override
+    public double getExactJerryCanFuel() {
         return jerryCanFuel;
     }
 
