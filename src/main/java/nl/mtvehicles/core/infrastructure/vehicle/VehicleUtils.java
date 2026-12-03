@@ -619,6 +619,11 @@ public final class VehicleUtils {
         }
 
         if (vehicle.isOwner(player) && !((boolean) ConfigModule.defaultConfig.get(DefaultConfig.Option.CAR_PICKUP)) || player.hasPermission("mtvehicles.oppakken")) {
+            // Check before removing anything: parts found before the skin would otherwise already be gone.
+            if (TextUtils.checkInvFull(player)) {
+                ConfigModule.messagesConfig.sendMessage(player, Message.INVENTORY_FULL);
+                return;
+            }
             for (World world : Bukkit.getServer().getWorlds()) {
                 for (Entity entity : world.getEntities()) {
                     if (entity.getCustomName() != null && entity.getCustomName().contains(license)) {
@@ -627,13 +632,8 @@ public final class VehicleUtils {
                             for (Player trunkViewer : VehicleData.getTrunkViewers(license)){
                                 trunkViewer.closeInventory();
                             }
-                            if (!TextUtils.checkInvFull(player)) {
-                                player.getInventory().addItem(test.getHelmet());
-                                player.sendMessage(TextUtils.colorize(ConfigModule.messagesConfig.getMessage(Message.VEHICLE_PICKUP).replace("%p%", vehicle.getOwnerName())));
-                            } else {
-                                ConfigModule.messagesConfig.sendMessage(player, Message.INVENTORY_FULL);
-                                return;
-                            }
+                            player.getInventory().addItem(test.getHelmet());
+                            player.sendMessage(TextUtils.colorize(ConfigModule.messagesConfig.getMessage(Message.VEHICLE_PICKUP).replace("%p%", vehicle.getOwnerName())));
                         }
                         test.remove();
                     }
