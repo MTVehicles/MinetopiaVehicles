@@ -8,10 +8,14 @@ import nl.mtvehicles.core.infrastructure.models.MTVEvent;
  * On right click with a jerry can - its refuelling (the gas stations feature)
  */
 public class JerryCanClickEvent extends MTVEvent implements IsCancellable, HasJerryCan {
-    final private int jerryCanFuel;
+    final private double jerryCanFuel;
     final private int jerryCanSize;
 
     public JerryCanClickEvent(int jerryCanFuel, int jerryCanSize){
+        this((double) jerryCanFuel, jerryCanSize);
+    }
+
+    public JerryCanClickEvent(double jerryCanFuel, int jerryCanSize){
         this.jerryCanFuel = jerryCanFuel;
         this.jerryCanSize = jerryCanSize;
     }
@@ -23,6 +27,11 @@ public class JerryCanClickEvent extends MTVEvent implements IsCancellable, HasJe
 
     @Override
     public int getJerryCanFuel() {
+        return (int) Math.floor(jerryCanFuel);
+    }
+
+    @Override
+    public double getExactJerryCanFuel() {
         return jerryCanFuel;
     }
 

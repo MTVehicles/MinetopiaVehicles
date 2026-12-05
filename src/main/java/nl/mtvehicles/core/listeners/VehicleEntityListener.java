@@ -99,15 +99,21 @@ public class VehicleEntityListener extends MTVListener {
     }
 
     private void handleFueling(String license, Player player, NBTItem nbt) {
-        double vehicleFuel = Math.max(VehicleData.fuel.getOrDefault(license, 0.0), (double) ConfigModule.vehicleDataConfig.get(license, VehicleDataConfig.Option.FUEL));
+        double vehicleFuel = getCurrentFuel(license);
 
         String jerryCanFuelStr = nbt.getString("mtvehicles.benzineval");
         String jerryCanSizeStr = nbt.getString("mtvehicles.benzinesize");
 
         if (jerryCanFuelStr == null || jerryCanSizeStr == null) return;
 
-        int jerryCanFuel = Integer.parseInt(jerryCanFuelStr);
-        int jerryCanSize = Integer.parseInt(jerryCanSizeStr);
+        final double jerryCanFuel;
+        final int jerryCanSize;
+        try {
+            jerryCanFuel = VehicleFuel.parseFuel(jerryCanFuelStr);
+            jerryCanSize = Integer.parseInt(jerryCanSizeStr);
+        } catch (NumberFormatException e) {
+            return;
+        }
 
         this.setAPI(new VehicleFuelEvent(vehicleFuel, jerryCanFuel, jerryCanSize));
         VehicleFuelEvent api = (VehicleFuelEvent) getAPI();
@@ -116,6 +122,7 @@ public class VehicleEntityListener extends MTVListener {
         if (isCancelled()) return;
 
         license = api.getLicensePlate();
+        vehicleFuel = getCurrentFuel(license);
 
         if (!((boolean) ConfigModule.defaultConfig.get(DefaultConfig.Option.FUEL_ENABLED)) || !((boolean) ConfigModule.vehicleDataConfig.get(license, VehicleDataConfig.Option.FUEL_ENABLED))) {
             return; // Do not try to refill the vehicle if fueling is not enabled
@@ -126,7 +133,7 @@ public class VehicleEntityListener extends MTVListener {
             return;
         }
 
-        if (jerryCanFuel < 1) {
+        if (jerryCanFuel <= 0) {
             ConfigModule.messagesConfig.sendMessage(player, Message.NO_FUEL);
             return;
         }
@@ -140,18 +147,29 @@ public class VehicleEntityListener extends MTVListener {
             VehicleData.fallDamage.remove(license);
         }
 
-        int fuelToAdd = Math.min(5, jerryCanFuel);
+        // Only take from the jerry can what actually fits into the tank
+        final double fuelToAdd = Math.min(Math.min(5, jerryCanFuel), 100 - vehicleFuel);
         vehicleFuel = Math.min(vehicleFuel + fuelToAdd, 100);
 
-        if (player.isInsideVehicle()) {
-            VehicleData.fuel.put(license, vehicleFuel);
-        } else {
-            ConfigModule.vehicleDataConfig.set(license, VehicleDataConfig.Option.FUEL, vehicleFuel);
-            ConfigModule.vehicleDataConfig.save();
-        }
+        // Update both the running value (used while the vehicle is driven) and the stored value,
+        // so neither of them overwrites the refill later on.
+        if (VehicleData.type.containsKey(license)) VehicleData.fuel.put(license, vehicleFuel);
+        ConfigModule.vehicleDataConfig.set(license, VehicleDataConfig.Option.FUEL, vehicleFuel);
+        ConfigModule.vehicleDataConfig.save();
 
         BossBarUtils.setBossBarValue(vehicleFuel / 100.0D, license);
         player.getInventory().setItemInMainHand(VehicleFuel.jerrycanItem(jerryCanSize, jerryCanFuel - fuelToAdd));
+    }
+
+    /**
+     * Get the current fuel of a vehicle. While the vehicle is being driven, the stored value is not updated,
+     * so the running value has to be used.
+     */
+    private static double getCurrentFuel(String license) {
+        if (VehicleData.type.containsKey(license) && VehicleData.fuel.containsKey(license)) {
+            return VehicleData.fuel.get(license);
+        }
+        return (double) ConfigModule.vehicleDataConfig.get(license, VehicleDataConfig.Option.FUEL);
     }
 
     public static void damage(String license, double damage) {
